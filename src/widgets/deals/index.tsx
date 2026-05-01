@@ -12,9 +12,17 @@ import { ProductCard } from '@/entities/product';
 import { ProductCardSkeleton } from '@/entities/product/ui/product-card-skeleton';
 import { Button } from '@/shared/ui/kit/button';
 
+type DealsSortMode = 'latest' | 'rating';
+
+const getSortParams = (mode: DealsSortMode) =>
+  mode === 'rating'
+    ? { sort_by: 'rating' as const, sort_order: 'desc' as const }
+    : { sort_by: 'created_at' as const, sort_order: 'desc' as const };
+
 export const Deals = () => {
   const searchParams = useSearchParams();
   const [isMobile, setIsMobile] = useState(false);
+  const [sortMode, setSortMode] = useState<DealsSortMode>('latest');
 
   useEffect(() => {
     const checkMobile = () => setIsMobile(window.innerWidth < 768);
@@ -25,7 +33,6 @@ export const Deals = () => {
 
   const sellerId = searchParams.get('seller_id');
   const address = searchParams.get('address');
-  const city = searchParams.get('city');
   const lat = searchParams.get('lat');
   const lon = searchParams.get('lon');
 
@@ -36,7 +43,6 @@ export const Deals = () => {
       sort_order: 'desc' as const,
     };
     if (address) baseParams.address = address;
-    else if (city) baseParams.city = city;
     if (sellerId) baseParams.seller_id = Number(sellerId);
     if (lat) {
       const latNum = Number(lat);
@@ -63,7 +69,7 @@ export const Deals = () => {
       } catch (e) {}
     }
     return baseParams;
-  }, [address, city, sellerId, lat, lon]);
+  }, [address, sellerId, lat, lon]);
 
   const { data: sellerData } = useQuery({
     queryKey: ["products", "seller_check", sellerParams],
@@ -75,13 +81,13 @@ export const Deals = () => {
   const hasSellerProducts = sellerData && sellerData.count > 0 && sellerData.result?.length > 0;
 
   const params = useMemo(() => {
+    const sortParams = getSortParams(sortMode);
     const baseParams: any = {
       size: 20,
-      sort_by: 'total_sold' as const,
-      sort_order: 'desc' as const,
+      sort_by: sortParams.sort_by,
+      sort_order: sortParams.sort_order,
     };
     if (address) baseParams.address = address;
-    else if (city) baseParams.city = city;
     if (sellerId && hasSellerProducts) {
       baseParams.seller_id = Number(sellerId);
     }
@@ -110,7 +116,7 @@ export const Deals = () => {
       } catch (e) {}
     }
     return baseParams;
-  }, [address, city, sellerId, hasSellerProducts, lat, lon]);
+  }, [address, sellerId, hasSellerProducts, lat, lon, sortMode]);
 
   const { data, isLoading } = useProducts(params);
 
@@ -142,19 +148,35 @@ export const Deals = () => {
           >
             Лучшие предложения для вас
           </motion.h2>
-          <motion.div
-            initial={{ opacity: 0, x: 20 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.5 }}
-          >
-            <Button variant="outline" className="hidden md:flex cursor-pointer" asChild>
-              <Link href={`/products?${searchParams.toString()}`}>
-                Все предложения
-                <ArrowRight width={16} height={16} className="inline ml-1" />
-              </Link>
+          <div className="flex items-center gap-2">
+            <Button
+              variant={sortMode === 'latest' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setSortMode('latest')}
+            >
+              Сначала последние
             </Button>
-          </motion.div>
+            <Button
+              variant={sortMode === 'rating' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setSortMode('rating')}
+            >
+              По рейтингу
+            </Button>
+            <motion.div
+              initial={{ opacity: 0, x: 20 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.5 }}
+            >
+              <Button variant="outline" className="hidden md:flex cursor-pointer" asChild>
+                <Link href={`/products?${searchParams.toString()}`}>
+                  Все предложения
+                  <ArrowRight width={16} height={16} className="inline ml-1" />
+                </Link>
+              </Button>
+            </motion.div>
+          </div>
         </div>
 
         <div className="pt-4">
